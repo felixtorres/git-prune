@@ -2,6 +2,31 @@
 
 Clean up local git branches that no longer exist on remote - interactively and safely.
 
+## Why not just use `git fetch --prune`?
+
+**`git fetch --prune` only removes remote-tracking references** (the refs in `.git/refs/remotes/`), but **does NOT delete your local branches**.
+
+After merging PRs and deleting branches on GitHub/GitLab, you'll still have those local branches cluttering your `git branch` output. `git-prune` automates cleaning up those **actual local branches**.
+
+```bash
+# After someone merges and deletes your PR branch on GitHub:
+git fetch --prune
+# ✅ Removes refs/remotes/origin/feature/old-work
+# ❌ Local branch feature/old-work still exists
+
+git-prune
+# ✅ Deletes the local feature/old-work branch
+```
+
+**Recommended setup:**
+```bash
+# Automatic remote ref cleanup
+git config --global fetch.prune true
+
+# Manual local branch cleanup (run occasionally)
+git-prune
+```
+
 ## Features
 
 - Remove local branches deleted from remote
