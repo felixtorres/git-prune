@@ -1,6 +1,6 @@
 # git-prune
 
-A professional CLI tool to remove stale local git branches that no longer exist on the remote repository.
+Clean up local git branches that no longer exist on remote - interactively and safely.
 
 ## Features
 
