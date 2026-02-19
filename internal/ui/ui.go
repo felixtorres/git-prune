@@ -2,24 +2,25 @@ package ui
 
 import (
 	"fmt"
+	"strings"
 
-	"github.com/AlecAivazis/survey/v2"
-	"github.com/fatih/color"
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 	"github.com/felixtorres/git-prune/internal/prune"
 )
 
 var (
-	red    = color.New(color.FgRed)
-	green  = color.New(color.FgGreen)
-	yellow = color.New(color.FgYellow)
-	blue   = color.New(color.FgBlue)
-	bold   = color.New(color.Bold)
+	red    = lipgloss.NewStyle().Foreground(lipgloss.Color("9"))
+	green  = lipgloss.NewStyle().Foreground(lipgloss.Color("10"))
+	yellow = lipgloss.NewStyle().Foreground(lipgloss.Color("11"))
+	blue   = lipgloss.NewStyle().Foreground(lipgloss.Color("12"))
+	bold   = lipgloss.NewStyle().Bold(true)
 )
 
 // PrintHeader prints the application header
 func PrintHeader() {
 	fmt.Println()
-	blue.Print("ℹ ")
+	fmt.Print(blue.Render("ℹ "))
 	fmt.Println("Git Branch Pruning Tool")
 	fmt.Println("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
 	fmt.Println()
@@ -27,40 +28,40 @@ func PrintHeader() {
 
 // PrintInfo prints an info message
 func PrintInfo(msg string) {
-	blue.Print("ℹ ")
-	fmt.Println(msg)
+	fmt.Print(blue.Render("ℹ "))
+	fmt.Printf(" %s\n", msg)
 }
 
 // PrintSuccess prints a success message
 func PrintSuccess(msg string) {
-	green.Print("✓ ")
-	fmt.Println(msg)
+	fmt.Print(green.Render("✓ "))
+	fmt.Printf(" %s\n", msg)
 }
 
 // PrintWarning prints a warning message
 func PrintWarning(msg string) {
-	yellow.Print("⚠ ")
-	fmt.Println(msg)
+	fmt.Print(yellow.Render("⚠ "))
+	fmt.Printf(" %s\n", msg)
 }
 
 // PrintError prints an error message
 func PrintError(msg string) {
-	red.Print("✗ ")
-	fmt.Println(msg)
+	fmt.Print(red.Render("✗ "))
+	fmt.Printf(" %s\n", msg)
 }
 
 // PrintCurrentBranch prints the current branch info
 func PrintCurrentBranch(branch string) {
-	blue.Print("ℹ ")
-	fmt.Print("Current branch: ")
-	yellow.Println(branch)
+	fmt.Print(blue.Render("ℹ "))
+	fmt.Print(" Current branch: ")
+	fmt.Println(yellow.Render(branch))
 }
 
 // PrintProtectedBranches prints the list of protected branches
 func PrintProtectedBranches(branches []string) {
 	fmt.Println()
-	blue.Print("ℹ ")
-	fmt.Println("Protected branches (will not be deleted):")
+	fmt.Print(blue.Render("ℹ "))
+	fmt.Println(" Protected branches (will not be deleted):")
 	for _, branch := range branches {
 		fmt.Printf("  - %s\n", branch)
 	}
@@ -69,20 +70,20 @@ func PrintProtectedBranches(branches []string) {
 
 // PrintStaleBranches prints the list of stale branches
 func PrintStaleBranches(branches []string) {
-	yellow.Print("⚠ ")
-	fmt.Printf("Found %d stale branch(es) to delete:\n", len(branches))
+	fmt.Print(yellow.Render("⚠ "))
+	fmt.Printf(" Found %d stale branch(es) to delete:\n", len(branches))
 	fmt.Println()
 	for _, branch := range branches {
-		red.Print("  ✗ ")
-		fmt.Println(branch)
+		fmt.Print(red.Render("  ✗ "))
+		fmt.Printf(" %s\n", branch)
 	}
 	fmt.Println()
 }
 
 // PrintSummary prints a summary of the branch analysis
 func PrintSummary(analysis *prune.BranchAnalysis) {
-	blue.Print("ℹ ")
-	fmt.Println("Summary:")
+	fmt.Print(blue.Render("ℹ "))
+	fmt.Println(" Summary:")
 	fmt.Printf("  - Protected branches: %d\n", len(analysis.Protected))
 	fmt.Printf("  - Active branches: %d\n", len(analysis.Active))
 	fmt.Printf("  - Stale branches: %d\n", len(analysis.Stale))
@@ -91,48 +92,84 @@ func PrintSummary(analysis *prune.BranchAnalysis) {
 
 // PrintNoStaleBranches prints a message when no stale branches are found
 func PrintNoStaleBranches(analysis *prune.BranchAnalysis) {
-	green.Print("✓ ")
-	fmt.Println("No stale branches found. Your repository is clean!")
+	fmt.Print(green.Render("✓ "))
+	fmt.Println(" No stale branches found. Your repository is clean!")
 	fmt.Println()
-	blue.Print("ℹ ")
-	fmt.Println("Summary:")
+	fmt.Print(blue.Render("ℹ "))
+	fmt.Println(" Summary:")
 	fmt.Printf("  - Protected branches: %d\n", len(analysis.Protected))
 	fmt.Printf("  - Active branches: %d\n", len(analysis.Active))
 }
 
-// ConfirmDeletion prompts the user to confirm deletion
-func ConfirmDeletion(count int) (bool, error) {
-	yellow.Print("⚠ ")
-	fmt.Printf("This will permanently delete %d branch(es).\n", count)
+// confirmModel is the Bubble Tea model for confirmation
+type confirmModel struct {
+	count    int
+	choice   bool
+	quitting bool
+}
 
-	confirm := false
-	prompt := &survey.Confirm{
-		Message: "Do you want to continue?",
-		Default: false,
+func (m confirmModel) Init() tea.Cmd {
+	return nil
+}
+
+func (m confirmModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	switch msg := msg.(type) {
+	case tea.KeyMsg:
+		switch strings.ToLower(msg.String()) {
+		case "y", "yes":
+			m.choice = true
+			m.quitting = true
+			return m, tea.Quit
+		case "n", "no", "q", "ctrl+c", "esc":
+			m.choice = false
+			m.quitting = true
+			return m, tea.Quit
+		}
 	}
-	err := survey.AskOne(prompt, &confirm)
+	return m, nil
+}
+
+func (m confirmModel) View() string {
+	if m.quitting {
+		return ""
+	}
+
+	warning := yellow.Render("⚠ ") + fmt.Sprintf(" This will permanently delete %d branch(es).\n", m.count)
+	prompt := bold.Render("Do you want to continue? [y/N] ")
+
+	return warning + prompt
+}
+
+// ConfirmDeletion prompts the user to confirm deletion using Bubble Tea
+func ConfirmDeletion(count int) (bool, error) {
+	m := confirmModel{count: count, choice: false}
+	p := tea.NewProgram(m)
+
+	finalModel, err := p.Run()
 	if err != nil {
 		return false, err
 	}
+
+	result := finalModel.(confirmModel)
 	fmt.Println()
-	return confirm, nil
+	return result.choice, nil
 }
 
 // PrintDeletionStart prints a message at the start of deletion
 func PrintDeletionStart() {
-	blue.Print("ℹ ")
-	fmt.Println("Deleting stale branches...")
+	fmt.Print(blue.Render("ℹ "))
+	fmt.Println(" Deleting stale branches...")
 	fmt.Println()
 }
 
 // PrintDeletionProgress prints progress for each branch deletion
 func PrintDeletionProgress(branch string, success bool) {
 	if success {
-		green.Print("✓ ")
-		fmt.Printf("Deleted: %s\n", branch)
+		fmt.Print(green.Render("✓ "))
+		fmt.Printf(" Deleted: %s\n", branch)
 	} else {
-		red.Print("✗ ")
-		fmt.Printf("Failed to delete: %s\n", branch)
+		fmt.Print(red.Render("✗ "))
+		fmt.Printf(" Failed to delete: %s\n", branch)
 	}
 }
 
@@ -141,20 +178,20 @@ func PrintFinalSummary(deleted, failed int) {
 	fmt.Println()
 	fmt.Println("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
 	if failed == 0 {
-		green.Print("✓ ")
-		fmt.Printf("Successfully deleted %d branch(es)\n", deleted)
+		fmt.Print(green.Render("✓ "))
+		fmt.Printf(" Successfully deleted %d branch(es)\n", deleted)
 	} else {
-		yellow.Print("⚠ ")
-		fmt.Printf("Deleted %d branch(es), failed to delete %d\n", deleted, failed)
+		fmt.Print(yellow.Render("⚠ "))
+		fmt.Printf(" Deleted %d branch(es), failed to delete %d\n", deleted, failed)
 	}
 	fmt.Println()
 }
 
 // PrintDryRunMessage prints a message for dry run mode
 func PrintDryRunMessage() {
-	blue.Print("ℹ ")
-	fmt.Println("Dry run mode - no branches were deleted")
+	fmt.Print(blue.Render("ℹ "))
+	fmt.Println(" Dry run mode - no branches were deleted")
 	fmt.Println()
-	blue.Print("ℹ ")
-	fmt.Println("To delete these branches, run without --dry-run flag")
+	fmt.Print(blue.Render("ℹ "))
+	fmt.Println(" To delete these branches, run without --dry-run flag")
 }

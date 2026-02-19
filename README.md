@@ -299,5 +299,5 @@ Felix Torres ([@felixtorres](https://github.com/felixtorres))
 ## Acknowledgments
 
 - Built with [Cobra](https://github.com/spf13/cobra) for CLI framework
-- Terminal colors via [fatih/color](https://github.com/fatih/color)
-- Interactive prompts via [survey](https://github.com/AlecAivazis/survey)
+- Terminal styling via [Lipgloss](https://github.com/charmbracelet/lipgloss)
+- Interactive prompts via [Bubble Tea](https://github.com/charmbracelet/bubbletea)
